@@ -1,0 +1,1234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>INDD Translator</title>
+<style>
+  :root {
+    --ink:     #0f0f1a;
+    --paper:   #f7f6f2;
+    --rule:    #e2e0d8;
+    --accent:  #2d5be3;
+    --accent2: #e8380d;
+    --go:      #1a7a4a;
+    --mid:     #6b6b80;
+    --card:    #ffffff;
+    --mono:    'JetBrains Mono', 'Fira Code', 'Courier New', monospace;
+    --sans:    'Inter', system-ui, -apple-system, sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--sans);
+    background: var(--paper);
+    color: var(--ink);
+    min-height: 100vh;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  /* ── Layout ── */
+  .shell {
+    display: grid;
+    grid-template-columns: 240px 1fr;
+    grid-template-rows: 56px 1fr;
+    min-height: 100vh;
+  }
+
+  /* ── Topbar ── */
+  .topbar {
+    grid-column: 1 / -1;
+    background: var(--ink);
+    display: flex;
+    align-items: center;
+    padding: 0 24px;
+    gap: 12px;
+    border-bottom: 2px solid var(--accent);
+  }
+  .topbar .logo {
+    font-size: 15px;
+    font-weight: 700;
+    color: #fff;
+    letter-spacing: -0.3px;
+  }
+  .topbar .logo span { color: var(--accent); }
+  .topbar .badge {
+    font-family: var(--mono);
+    font-size: 10px;
+    background: #ffffff15;
+    color: #aaa;
+    padding: 2px 8px;
+    border-radius: 20px;
+    letter-spacing: 0.5px;
+  }
+  .topbar .pill {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: #aaa;
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--go); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  /* ── Sidebar ── */
+  .sidebar {
+    background: var(--card);
+    border-right: 1px solid var(--rule);
+    padding: 24px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .nav-label {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--mid);
+    padding: 8px 20px 4px;
+    margin-top: 12px;
+  }
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 20px;
+    cursor: pointer;
+    color: var(--mid);
+    font-size: 13px;
+    font-weight: 500;
+    border-left: 3px solid transparent;
+    transition: all 0.15s;
+    user-select: none;
+  }
+  .nav-item:hover { background: var(--paper); color: var(--ink); }
+  .nav-item.active { background: #eef2ff; color: var(--accent); border-left-color: var(--accent); }
+  .nav-item .num {
+    margin-left: auto;
+    font-family: var(--mono);
+    font-size: 10px;
+    background: var(--paper);
+    padding: 1px 6px;
+    border-radius: 20px;
+    color: var(--mid);
+  }
+  .nav-item.active .num { background: #d6e0ff; color: var(--accent); }
+
+  /* ── Main ── */
+  .main {
+    padding: 32px 40px;
+    overflow-y: auto;
+  }
+
+  .page { display: none; }
+  .page.active { display: block; }
+
+  .page-title {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.4px;
+    margin-bottom: 4px;
+  }
+  .page-desc {
+    color: var(--mid);
+    font-size: 13px;
+    margin-bottom: 28px;
+  }
+
+  /* ── Cards ── */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    padding: 24px;
+    margin-bottom: 20px;
+  }
+  .card-title {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--ink);
+  }
+  .card-title .icon { font-size: 16px; }
+
+  /* ── Drop zones ── */
+  .dropzone {
+    border: 2px dashed var(--rule);
+    border-radius: 8px;
+    padding: 32px 24px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: var(--paper);
+  }
+  .dropzone:hover, .dropzone.drag-over {
+    border-color: var(--accent);
+    background: #eef2ff;
+  }
+  .dropzone.loaded {
+    border-style: solid;
+    border-color: var(--go);
+    background: #f0fff7;
+  }
+  .dropzone .drop-icon { font-size: 28px; margin-bottom: 8px; }
+  .dropzone .drop-label { font-size: 13px; font-weight: 600; color: var(--mid); }
+  .dropzone .drop-sub { font-size: 12px; color: #aaa; margin-top: 4px; }
+  .dropzone .drop-file {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--go);
+    font-weight: 600;
+    margin-top: 8px;
+  }
+  input[type="file"] { display: none; }
+
+  /* ── Mode selector ── */
+  .mode-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .mode-opt {
+    border: 1.5px solid var(--rule);
+    border-radius: 8px;
+    padding: 12px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .mode-opt:hover { border-color: #aab; }
+  .mode-opt.selected { border-color: var(--accent); background: #eef2ff; }
+  .mode-opt .mode-name { font-size: 12px; font-weight: 700; color: var(--ink); margin-bottom: 4px; }
+  .mode-opt .mode-desc { font-size: 11px; color: var(--mid); line-height: 1.4; }
+  .mode-opt.selected .mode-name { color: var(--accent); }
+
+  /* ── Run button ── */
+  .run-btn {
+    width: 100%;
+    padding: 14px;
+    background: var(--accent);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    letter-spacing: 0.2px;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .run-btn:hover { background: #1e47cc; transform: translateY(-1px); box-shadow: 0 4px 16px #2d5be330; }
+  .run-btn:active { transform: none; }
+  .run-btn:disabled { background: #aaa; cursor: not-allowed; transform: none; box-shadow: none; }
+
+  .run-btn-secondary {
+    width: 100%;
+    padding: 12px;
+    background: transparent;
+    color: var(--accent);
+    border: 1.5px solid var(--accent);
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+    margin-top: 10px;
+  }
+  .run-btn-secondary:hover { background: #eef2ff; }
+
+  /* ── Progress ── */
+  .progress-wrap { display: none; margin-top: 20px; }
+  .progress-wrap.visible { display: block; }
+  .progress-bar-track {
+    height: 6px;
+    background: var(--rule);
+    border-radius: 99px;
+    overflow: hidden;
+    margin: 8px 0;
+  }
+  .progress-bar-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 99px;
+    transition: width 0.3s;
+    width: 0%;
+  }
+  .progress-label { font-size: 12px; color: var(--mid); }
+
+  /* ── Log ── */
+  .log-box {
+    font-family: var(--mono);
+    font-size: 11px;
+    background: #0f0f1a;
+    color: #d4d4d4;
+    border-radius: 8px;
+    padding: 16px;
+    max-height: 280px;
+    overflow-y: auto;
+    line-height: 1.7;
+    white-space: pre-wrap;
+  }
+  .log-box .log-ok { color: #4ade80; }
+  .log-box .log-warn { color: #fbbf24; }
+  .log-box .log-err { color: #f87171; }
+  .log-box .log-dim { color: #666; }
+
+  /* ── Stats grid ── */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .stat-card {
+    background: var(--card);
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    padding: 16px;
+    text-align: center;
+  }
+  .stat-num { font-size: 26px; font-weight: 800; color: var(--accent); letter-spacing: -1px; }
+  .stat-label { font-size: 11px; color: var(--mid); margin-top: 2px; }
+
+  /* ── Instructions ── */
+  .steps { display: flex; flex-direction: column; gap: 12px; }
+  .step {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    padding: 14px;
+    background: var(--paper);
+    border-radius: 8px;
+    border: 1px solid var(--rule);
+  }
+  .step-num {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: white;
+    font-size: 12px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .step-body { flex: 1; }
+  .step-title { font-size: 13px; font-weight: 700; margin-bottom: 3px; }
+  .step-desc { font-size: 12px; color: var(--mid); line-height: 1.5; }
+  code {
+    font-family: var(--mono);
+    font-size: 11px;
+    background: #0f0f1a;
+    color: #81d4fa;
+    padding: 2px 6px;
+    border-radius: 4px;
+  }
+
+  /* ── Warning box ── */
+  .warn-box {
+    background: #fff8e1;
+    border: 1px solid #f59e0b;
+    border-left: 4px solid #f59e0b;
+    border-radius: 6px;
+    padding: 12px 16px;
+    font-size: 12px;
+    color: #78350f;
+    margin-bottom: 16px;
+  }
+
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+</style>
+</head>
+<body>
+
+<div class="shell">
+
+  <!-- Topbar -->
+  <header class="topbar">
+    <div class="logo">INDD <span>Translator</span></div>
+    <div class="badge">EN → ES</div>
+    <div class="pill"><div class="dot"></div> Ready</div>
+  </header>
+
+  <!-- Sidebar -->
+  <nav class="sidebar">
+    <div class="nav-label">Workflow</div>
+    <div class="nav-item active" onclick="showPage('setup')">
+      <span>⚙️</span> Setup & Files
+    </div>
+    <div class="nav-item" onclick="showPage('audit')">
+      <span>🔍</span> Audit Document
+    </div>
+    <div class="nav-item" onclick="showPage('translate')">
+      <span>🔄</span> Run Translation
+    </div>
+    <div class="nav-item" onclick="showPage('review')">
+      <span>✅</span> Review Results
+    </div>
+    <div class="nav-label">Reference</div>
+    <div class="nav-item" onclick="showPage('guide')">
+      <span>📖</span> How It Works
+    </div>
+    <div class="nav-item" onclick="showPage('indesign')">
+      <span>🎨</span> InDesign Script
+    </div>
+  </nav>
+
+  <!-- Main -->
+  <main class="main">
+
+    <!-- ── Page: Setup ── -->
+    <div class="page active" id="page-setup">
+      <div class="page-title">Setup & Files</div>
+      <div class="page-desc">Load your IDML document and Word translation file to get started.</div>
+
+      <div class="two-col">
+
+        <div class="card">
+          <div class="card-title"><span class="icon">📄</span> IDML Document</div>
+          <div class="dropzone" id="drop-idml" onclick="document.getElementById('file-idml').click()">
+            <div class="drop-icon">📘</div>
+            <div class="drop-label">Drop .idml file here</div>
+            <div class="drop-sub">or click to browse</div>
+            <div class="drop-file" id="idml-name"></div>
+          </div>
+          <input type="file" id="file-idml" accept=".idml,.zip" onchange="loadIdml(this)">
+          <p style="font-size:11px;color:var(--mid);margin-top:10px;">
+            Export from InDesign: <strong>File → Export → InDesign Markup (IDML)</strong>
+          </p>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span class="icon">📝</span> Translation File</div>
+          <div class="dropzone" id="drop-docx" onclick="document.getElementById('file-docx').click()">
+            <div class="drop-icon">📗</div>
+            <div class="drop-label">Drop .docx translation file here</div>
+            <div class="drop-sub">or click to browse</div>
+            <div class="drop-file" id="docx-name"></div>
+          </div>
+          <input type="file" id="file-docx" accept=".docx" onchange="loadDocx(this)">
+          <p style="font-size:11px;color:var(--mid);margin-top:10px;">
+            Supports: table format, alternating paragraphs, numbered pairs.
+          </p>
+        </div>
+
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="icon">🔧</span> Word File Format</div>
+        <div class="mode-grid">
+          <div class="mode-opt selected" onclick="selectFormat(this,'auto')">
+            <div class="mode-name">Auto-detect</div>
+            <div class="mode-desc">Try all formats and pick the best match automatically.</div>
+          </div>
+          <div class="mode-opt" onclick="selectFormat(this,'table')">
+            <div class="mode-name">Table</div>
+            <div class="mode-desc">Two-column Word table: English | Spanish per row.</div>
+          </div>
+          <div class="mode-opt" onclick="selectFormat(this,'alternating')">
+            <div class="mode-name">Alternating</div>
+            <div class="mode-desc">English paragraph, Spanish paragraph, repeat.</div>
+          </div>
+        </div>
+        <button class="run-btn" id="btn-parse" onclick="parseTranslations()" disabled>
+          Parse Translation File →
+        </button>
+      </div>
+
+      <div class="card" id="parse-results" style="display:none;">
+        <div class="card-title"><span class="icon">✅</span> Parsing Results</div>
+        <div class="stats-grid">
+          <div class="stat-card"><div class="stat-num" id="stat-pairs">0</div><div class="stat-label">Translation Pairs</div></div>
+          <div class="stat-card"><div class="stat-num" id="stat-format">—</div><div class="stat-label">Format Detected</div></div>
+          <div class="stat-card"><div class="stat-num" id="stat-coverage">—</div><div class="stat-label">Coverage</div></div>
+          <div class="stat-card"><div class="stat-num" id="stat-dupes">0</div><div class="stat-label">Duplicates Removed</div></div>
+        </div>
+        <div class="log-box" id="parse-log"></div>
+        <button class="run-btn" style="margin-top:16px;" onclick="showPage('translate')">
+          Proceed to Translation →
+        </button>
+      </div>
+    </div>
+
+    <!-- ── Page: Audit ── -->
+    <div class="page" id="page-audit">
+      <div class="page-title">Audit Document</div>
+      <div class="page-desc">Inspect the IDML to see exactly what text exists before replacing anything.</div>
+
+      <div class="warn-box">
+        ⚠ Run the audit before translation to understand the document structure and spot anything the automated replacement might miss.
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="icon">🔍</span> Text Extraction</div>
+        <button class="run-btn" id="btn-audit" onclick="runAudit()" disabled>
+          Analyse Document
+        </button>
+        <div class="progress-wrap" id="audit-progress">
+          <div class="progress-bar-track"><div class="progress-bar-fill" id="audit-fill"></div></div>
+          <div class="progress-label" id="audit-progress-label">Scanning stories...</div>
+        </div>
+      </div>
+
+      <div id="audit-results" style="display:none;">
+        <div class="stats-grid">
+          <div class="stat-card"><div class="stat-num" id="aud-stories">0</div><div class="stat-label">Text Stories</div></div>
+          <div class="stat-card"><div class="stat-num" id="aud-paragraphs">0</div><div class="stat-label">Paragraphs</div></div>
+          <div class="stat-card"><div class="stat-num" id="aud-unique">0</div><div class="stat-label">Unique Strings</div></div>
+          <div class="stat-card"><div class="stat-num" id="aud-chars">0</div><div class="stat-label">Characters</div></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span class="icon">📋</span> Text Sample (first 50 strings)</div>
+          <div class="log-box" id="audit-log"></div>
+        </div>
+
+        <div class="card" id="audit-warnings-card" style="display:none;">
+          <div class="card-title"><span class="icon">⚠️</span> Warnings</div>
+          <div class="log-box" id="audit-warnings"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Page: Translate ── -->
+    <div class="page" id="page-translate">
+      <div class="page-title">Run Translation</div>
+      <div class="page-desc">Replace English text with Spanish across the entire document.</div>
+
+      <div class="card">
+        <div class="card-title"><span class="icon">🎯</span> Matching Strategy</div>
+        <div class="mode-grid">
+          <div class="mode-opt selected" onclick="selectMode(this,'exact')">
+            <div class="mode-name">Exact</div>
+            <div class="mode-desc">Replace only when full paragraph text matches exactly. Safest — use first.</div>
+          </div>
+          <div class="mode-opt" onclick="selectMode(this,'contains')">
+            <div class="mode-name">Contains</div>
+            <div class="mode-desc">Find English strings anywhere in a paragraph. Catches more content.</div>
+          </div>
+          <div class="mode-opt" onclick="selectMode(this,'sequential')">
+            <div class="mode-name">Sequential</div>
+            <div class="mode-desc">Match by position. Use only if translation file is in exact document order.</div>
+          </div>
+        </div>
+        <button class="run-btn" id="btn-translate" onclick="runTranslation()">
+          🚀 Run Translation
+        </button>
+        <div class="progress-wrap" id="translate-progress">
+          <div class="progress-bar-track"><div class="progress-bar-fill" id="translate-fill"></div></div>
+          <div class="progress-label" id="translate-label">Processing stories...</div>
+        </div>
+      </div>
+
+      <div id="translate-results" style="display:none;">
+        <div class="stats-grid">
+          <div class="stat-card"><div class="stat-num" id="tr-replaced">0</div><div class="stat-label">Replaced</div></div>
+          <div class="stat-card"><div class="stat-num" id="tr-skipped">0</div><div class="stat-label">Skipped</div></div>
+          <div class="stat-card"><div class="stat-num" id="tr-stories">0</div><div class="stat-label">Stories Touched</div></div>
+          <div class="stat-card"><div class="stat-num" id="tr-coverage">0%</div><div class="stat-label">Coverage</div></div>
+        </div>
+        <div class="card">
+          <div class="card-title"><span class="icon">📋</span> Replacement Log</div>
+          <div class="log-box" id="translate-log"></div>
+        </div>
+        <button class="run-btn" onclick="downloadOutput()" style="margin-top:4px;">
+          ⬇ Download Translated IDML
+        </button>
+        <button class="run-btn-secondary" onclick="downloadLog()">
+          ⬇ Download Full Log (JSON)
+        </button>
+      </div>
+    </div>
+
+    <!-- ── Page: Review ── -->
+    <div class="page" id="page-review">
+      <div class="page-title">Review Results</div>
+      <div class="page-desc">Check what was translated, what was skipped, and what needs manual attention.</div>
+
+      <div class="card">
+        <div class="card-title"><span class="icon">📊</span> Translation Summary</div>
+        <p style="color:var(--mid);font-size:13px;">Run a translation first to see results here.</p>
+      </div>
+    </div>
+
+    <!-- ── Page: Guide ── -->
+    <div class="page" id="page-guide">
+      <div class="page-title">How It Works</div>
+      <div class="page-desc">Full pipeline explanation and recommended workflow.</div>
+
+      <div class="card">
+        <div class="card-title"><span class="icon">🗺</span> Recommended Steps</div>
+        <div class="steps">
+          <div class="step">
+            <div class="step-num">1</div>
+            <div class="step-body">
+              <div class="step-title">Export IDML from InDesign</div>
+              <div class="step-desc">Open the .indd file in InDesign → File → Export → InDesign Markup (IDML). This creates an open XML format that Python can read. Alternatively, ask the client to export it for you.</div>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-num">2</div>
+            <div class="step-body">
+              <div class="step-title">Audit the Document</div>
+              <div class="step-desc">Use the Audit tab to scan all text in the IDML. Review what's found and spot anything unusual (master page text, text in unexpected places).</div>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-num">3</div>
+            <div class="step-body">
+              <div class="step-title">Parse the Translation File</div>
+              <div class="step-desc">Load the .docx file in Setup. The tool auto-detects whether it's a table, alternating paragraphs, or numbered pairs and builds an English→Spanish lookup.</div>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-num">4</div>
+            <div class="step-body">
+              <div class="step-title">Run Translation (Exact mode first)</div>
+              <div class="step-desc">Start with Exact mode — safest. Check the coverage %. If it's low, try Contains mode for a second pass which catches substrings.</div>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-num">5</div>
+            <div class="step-body">
+              <div class="step-title">Use InDesign Script for Remainder</div>
+              <div class="step-desc">For text inside groups and diagram labels, run the .jsx script inside InDesign (see InDesign Script tab). It reaches content the IDML approach can't.</div>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-num">6</div>
+            <div class="step-body">
+              <div class="step-title">Open in InDesign & QA</div>
+              <div class="step-desc">Open the output IDML in InDesign. Check for pink overset text markers (text that overflowed because Spanish is longer). Fix frame sizes or font sizes on affected pages.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="icon">🖥</span> Command-Line Equivalents</div>
+        <p style="font-size:12px;color:var(--mid);margin-bottom:12px;">If you prefer terminal, all operations are available as Python scripts:</p>
+        <div class="log-box" style="line-height:2;">
+<span class="log-dim"># Step 2 — audit</span>
+python scripts/audit_idml.py --input document.idml --output ./audit/
+
+<span class="log-dim"># Step 3 — parse Word file</span>
+python scripts/parse_translations.py --input translations.docx --output lookup.json
+
+<span class="log-dim"># Step 4 — replace text</span>
+python scripts/replace_idml.py --input document.idml --lookup lookup.json --mode exact
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Page: InDesign Script ── -->
+    <div class="page" id="page-indesign">
+      <div class="page-title">InDesign Script</div>
+      <div class="page-desc">The .jsx script runs inside InDesign and handles content the IDML approach can't reach.</div>
+
+      <div class="warn-box">
+        Use this <strong>after</strong> the Python IDML approach. It handles grouped elements, diagram labels, master pages, and table cells at the live document level.
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="icon">🎨</span> How to Run in InDesign</div>
+        <div class="steps">
+          <div class="step">
+            <div class="step-num">1</div>
+            <div class="step-body">
+              <div class="step-title">Open the document</div>
+              <div class="step-desc">Open your .indd file in Adobe InDesign (or the .idml if you've already done the Python pass).</div>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-num">2</div>
+            <div class="step-body">
+              <div class="step-title">Open the Scripts panel</div>
+              <div class="step-desc">Go to <strong>Window → Utilities → Scripts</strong> (InDesign CC) or <strong>Edit → Scripts</strong> in older versions.</div>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-num">3</div>
+            <div class="step-body">
+              <div class="step-title">Locate the script</div>
+              <div class="step-desc">In the Scripts panel, navigate to: <code>extendscript/translate_document.jsx</code> in this project folder.</div>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-num">4</div>
+            <div class="step-body">
+              <div class="step-title">Run it</div>
+              <div class="step-desc">Double-click the script. When prompted, select the <code>lookup.json</code> file. The script will process the entire document and show a summary when done.</div>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-num">5</div>
+            <div class="step-body">
+              <div class="step-title">Save</div>
+              <div class="step-desc">All changes are in one undo group (Ctrl+Z undoes everything). If happy, save as .indd and export PDF for client review.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="icon">⚙️</span> Script Configuration</div>
+        <p style="font-size:12px;color:var(--mid);margin-bottom:12px;">Edit the CONFIG block at the top of translate_document.jsx to change behaviour:</p>
+        <div class="log-box">
+<span class="log-dim">// translate_document.jsx — CONFIG block</span>
+var CONFIG = {
+  MODE: <span class="log-ok">"exact"</span>,          <span class="log-dim">// "exact" | "contains" | "sequential"</span>
+  MATCH_CASE: <span class="log-warn">false</span>,       <span class="log-dim">// false = case-insensitive</span>
+  PRESERVE_STYLE: <span class="log-ok">true</span>,    <span class="log-dim">// keep bold/italic/color runs</span>
+  SKIP_LOCKED_LAYERS: <span class="log-warn">false</span>, <span class="log-dim">// set true to skip locked layers</span>
+  LOG_FILE: <span class="log-ok">true</span>,          <span class="log-dim">// writes log next to document</span>
+  SHOW_PROGRESS: <span class="log-ok">true</span>,     <span class="log-dim">// progress bar during run</span>
+};
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+// ── State ─────────────────────────────────────────────────────────────────────
+var state = {
+  idmlFile: null,
+  idmlData: null,       // ArrayBuffer
+  docxFile: null,
+  lookup: null,
+  pairs: null,
+  mode: 'exact',
+  wordFormat: 'auto',
+  outputIdml: null,
+  outputLog: null,
+};
+
+// ── Navigation ────────────────────────────────────────────────────────────────
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  event.currentTarget.classList.add('active');
+}
+
+// ── File loading ──────────────────────────────────────────────────────────────
+function loadIdml(input) {
+  var file = input.files[0];
+  if (!file) return;
+  state.idmlFile = file;
+
+  var reader = new FileReader();
+  reader.onload = function(e) {
+    state.idmlData = e.target.result;
+    var drop = document.getElementById('drop-idml');
+    drop.classList.add('loaded');
+    document.getElementById('idml-name').textContent = '✓ ' + file.name;
+    document.getElementById('btn-audit').disabled = false;
+    checkReady();
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function loadDocx(input) {
+  var file = input.files[0];
+  if (!file) return;
+  state.docxFile = file;
+
+  var drop = document.getElementById('drop-docx');
+  drop.classList.add('loaded');
+  document.getElementById('docx-name').textContent = '✓ ' + file.name;
+  checkReady();
+}
+
+function checkReady() {
+  var ready = state.idmlFile && state.docxFile;
+  document.getElementById('btn-parse').disabled = !ready;
+}
+
+// ── Drag and drop ─────────────────────────────────────────────────────────────
+['drop-idml', 'drop-docx'].forEach(function(id) {
+  var el = document.getElementById(id);
+  el.addEventListener('dragover', function(e) { e.preventDefault(); el.classList.add('drag-over'); });
+  el.addEventListener('dragleave', function() { el.classList.remove('drag-over'); });
+  el.addEventListener('drop', function(e) {
+    e.preventDefault();
+    el.classList.remove('drag-over');
+    var file = e.dataTransfer.files[0];
+    if (!file) return;
+    if (id === 'drop-idml') {
+      var inp = document.getElementById('file-idml');
+      var dt = new DataTransfer(); dt.items.add(file); inp.files = dt.files;
+      loadIdml(inp);
+    } else {
+      var inp = document.getElementById('file-docx');
+      var dt = new DataTransfer(); dt.items.add(file); inp.files = dt.files;
+      loadDocx(inp);
+    }
+  });
+});
+
+// ── Format / mode selectors ───────────────────────────────────────────────────
+function selectFormat(el, val) {
+  document.querySelectorAll('.card:has(#btn-parse) .mode-opt').forEach(o => o.classList.remove('selected'));
+  el.classList.add('selected');
+  state.wordFormat = val;
+}
+
+function selectMode(el, val) {
+  document.querySelectorAll('#page-translate .mode-opt').forEach(o => o.classList.remove('selected'));
+  el.classList.add('selected');
+  state.mode = val;
+}
+
+// ── IDML parser (client-side ZIP + XML) ───────────────────────────────────────
+function parseIDML(arrayBuffer) {
+  // Use JSZip if available, otherwise manual ZIP parsing
+  return new Promise(function(resolve, reject) {
+    if (typeof JSZip === 'undefined') {
+      // Load JSZip dynamically
+      var s = document.createElement('script');
+      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
+      s.onload = function() { doParseIDML(arrayBuffer, resolve, reject); };
+      s.onerror = function() { reject(new Error('Could not load JSZip')); };
+      document.head.appendChild(s);
+    } else {
+      doParseIDML(arrayBuffer, resolve, reject);
+    }
+  });
+}
+
+function doParseIDML(arrayBuffer, resolve, reject) {
+  JSZip.loadAsync(arrayBuffer).then(function(zip) {
+    var stories = [];
+    var promises = [];
+
+    zip.forEach(function(path, file) {
+      if (path.startsWith('Stories/') && path.endsWith('.xml')) {
+        promises.push(
+          file.async('string').then(function(xml) {
+            var parsed = parseStoryXML(xml, path);
+            if (parsed.paragraphs.length > 0) stories.push(parsed);
+          })
+        );
+      }
+    });
+
+    Promise.all(promises).then(function() {
+      resolve(stories);
+    });
+  }).catch(reject);
+}
+
+function parseStoryXML(xmlString, filename) {
+  var parser = new DOMParser();
+  var doc = parser.parseFromString(xmlString, 'application/xml');
+  var storyId = (doc.documentElement.getAttribute('Self') || filename).replace('Stories/', '');
+
+  var paragraphs = [];
+  var contentNodes = doc.querySelectorAll('Content');
+
+  contentNodes.forEach(function(node) {
+    var text = (node.textContent || '').trim();
+    if (text && text.length > 0) {
+      paragraphs.push({ text: text, chars: text.length });
+    }
+  });
+
+  // Group into meaningful paragraphs
+  var merged = [];
+  var current = '';
+  contentNodes.forEach(function(node) {
+    var parent = node.parentElement;
+    var grandparent = parent ? parent.parentElement : null;
+    var inPara = grandparent && grandparent.tagName.includes('ParagraphStyleRange');
+    var text = (node.textContent || '').trim();
+    if (text) {
+      if (current) current += ' ';
+      current += text;
+    }
+    // Check if next sibling is a Br (paragraph break)
+    var next = node.nextElementSibling;
+    if (!next || next.tagName === 'Br' || next.tagName.includes('Br')) {
+      if (current.trim()) merged.push({ text: current.trim(), chars: current.trim().length });
+      current = '';
+    }
+  });
+  if (current.trim()) merged.push({ text: current.trim(), chars: current.trim().length });
+
+  return {
+    id: storyId,
+    filename: filename,
+    paragraphs: merged.length > 0 ? merged : paragraphs.slice(0, 50),
+    totalChars: paragraphs.reduce(function(s, p) { return s + p.chars; }, 0),
+  };
+}
+
+// ── Word file parser (client-side DOCX) ──────────────────────────────────────
+function parseDocxFile(file, format) {
+  return new Promise(function(resolve, reject) {
+    var reader = new FileReader();
+    reader.onload = function(e) {
+      if (typeof JSZip === 'undefined') {
+        var s = document.createElement('script');
+        s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
+        s.onload = function() { doParseDocx(e.target.result, format, resolve, reject); };
+        s.onerror = function() { reject(new Error('JSZip load failed')); };
+        document.head.appendChild(s);
+      } else {
+        doParseDocx(e.target.result, format, resolve, reject);
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  });
+}
+
+function doParseDocx(arrayBuffer, format, resolve, reject) {
+  JSZip.loadAsync(arrayBuffer).then(function(zip) {
+    return zip.file('word/document.xml').async('string');
+  }).then(function(xml) {
+    var parser = new DOMParser();
+    var doc = parser.parseFromString(xml, 'application/xml');
+
+    // Extract all paragraph texts
+    var paragraphs = [];
+    doc.querySelectorAll('p').forEach(function(p) {
+      var text = Array.from(p.querySelectorAll('t'))
+        .map(function(t) { return t.textContent; })
+        .join('').trim();
+      if (text) paragraphs.push(text);
+    });
+
+    // Extract tables
+    var tables = [];
+    doc.querySelectorAll('tbl').forEach(function(tbl) {
+      var rows = [];
+      tbl.querySelectorAll('tr').forEach(function(tr) {
+        var cells = [];
+        tr.querySelectorAll('tc').forEach(function(tc) {
+          var text = Array.from(tc.querySelectorAll('t'))
+            .map(function(t) { return t.textContent; })
+            .join('').trim();
+          cells.push(text);
+        });
+        if (cells.length >= 2 && cells[0] && cells[1]) rows.push(cells);
+      });
+      if (rows.length) tables.push(rows);
+    });
+
+    // Parse based on format
+    var pairs = [];
+    var detectedFormat = format;
+
+    if (format === 'auto' || format === 'table') {
+      if (tables.length > 0) {
+        tables.forEach(function(table) {
+          table.forEach(function(row, i) {
+            // Skip header row
+            if (i === 0 && (row[0].toLowerCase() === 'english' || row[0].toLowerCase() === 'original')) return;
+            if (row[0] && row[1]) {
+              pairs.push({ english: row[0].trim(), spanish: row[1].trim() });
+            }
+          });
+        });
+        if (pairs.length > 0) detectedFormat = 'table';
+      }
+    }
+
+    if ((format === 'auto' || format === 'alternating') && pairs.length === 0) {
+      for (var i = 0; i < paragraphs.length - 1; i += 2) {
+        if (paragraphs[i] && paragraphs[i+1]) {
+          pairs.push({ english: paragraphs[i].trim(), spanish: paragraphs[i+1].trim() });
+        }
+      }
+      if (pairs.length > 0) detectedFormat = 'alternating';
+    }
+
+    // Deduplicate
+    var seen = {};
+    var unique = [];
+    pairs.forEach(function(p) {
+      var key = p.english.toLowerCase();
+      if (!seen[key]) { seen[key] = true; unique.push(p); }
+    });
+
+    // Build lookup
+    var lookup = {};
+    unique.forEach(function(p) { lookup[p.english] = p.spanish; });
+
+    resolve({ pairs: unique, lookup: lookup, format: detectedFormat, rawParagraphs: paragraphs });
+  }).catch(reject);
+}
+
+// ── Audit ─────────────────────────────────────────────────────────────────────
+function runAudit() {
+  if (!state.idmlData) return;
+
+  var progress = document.getElementById('audit-progress');
+  var fill = document.getElementById('audit-fill');
+  var label = document.getElementById('audit-progress-label');
+  progress.classList.add('visible');
+
+  fill.style.width = '20%';
+  label.textContent = 'Reading IDML file...';
+
+  parseIDML(state.idmlData).then(function(stories) {
+    fill.style.width = '100%';
+    label.textContent = 'Done';
+
+    var totalParagraphs = stories.reduce(function(s, st) { return s + st.paragraphs.length; }, 0);
+    var allTexts = [];
+    stories.forEach(function(st) { st.paragraphs.forEach(function(p) { allTexts.push(p.text); }); });
+    var uniqueTexts = Array.from(new Set(allTexts));
+    var totalChars = stories.reduce(function(s, st) { return s + st.totalChars; }, 0);
+
+    document.getElementById('aud-stories').textContent = stories.length;
+    document.getElementById('aud-paragraphs').textContent = totalParagraphs.toLocaleString();
+    document.getElementById('aud-unique').textContent = uniqueTexts.length.toLocaleString();
+    document.getElementById('aud-chars').textContent = (totalChars / 1000).toFixed(1) + 'k';
+
+    var logEl = document.getElementById('audit-log');
+    var sample = uniqueTexts.slice(0, 50);
+    logEl.innerHTML = sample.map(function(t, i) {
+      var short = t.length > 80 ? t.substring(0, 80) + '…' : t;
+      return '<span class="log-dim">' + (i+1) + '.</span> ' + escapeHtml(short);
+    }).join('\n');
+
+    state.auditData = { stories: stories, uniqueTexts: uniqueTexts };
+    document.getElementById('audit-results').style.display = 'block';
+  }).catch(function(err) {
+    label.textContent = 'Error: ' + err.message;
+  });
+}
+
+// ── Parse translations ────────────────────────────────────────────────────────
+function parseTranslations() {
+  if (!state.docxFile) return;
+
+  var btn = document.getElementById('btn-parse');
+  btn.disabled = true;
+  btn.textContent = 'Parsing...';
+
+  parseDocxFile(state.docxFile, state.wordFormat).then(function(result) {
+    state.lookup = result.lookup;
+    state.pairs = result.pairs;
+
+    document.getElementById('stat-pairs').textContent = result.pairs.length.toLocaleString();
+    document.getElementById('stat-format').textContent = result.format;
+    document.getElementById('stat-coverage').textContent = result.pairs.length > 0 ? 'Ready' : 'Check file';
+    document.getElementById('stat-dupes').textContent = '—';
+
+    var logEl = document.getElementById('parse-log');
+    var sample = result.pairs.slice(0, 15);
+    logEl.innerHTML = '<span class="log-ok">✓ Parsed ' + result.pairs.length + ' pairs (' + result.format + ' format)</span>\n\n' +
+      sample.map(function(p) {
+        return '<span class="log-dim">EN:</span> ' + escapeHtml(p.english.substring(0,60)) + '\n<span class="log-dim">ES:</span> ' + escapeHtml(p.spanish.substring(0,60)) + '\n';
+      }).join('\n');
+
+    document.getElementById('parse-results').style.display = 'block';
+    btn.disabled = false;
+    btn.textContent = 'Parse Translation File →';
+  }).catch(function(err) {
+    btn.disabled = false;
+    btn.textContent = 'Parse Translation File →';
+    alert('Error parsing file: ' + err.message);
+  });
+}
+
+// ── Run translation ───────────────────────────────────────────────────────────
+function runTranslation() {
+  if (!state.idmlData || !state.lookup) {
+    alert('Load both the IDML file and the translation file first (Setup tab).');
+    return;
+  }
+
+  var progress = document.getElementById('translate-progress');
+  var fill = document.getElementById('translate-fill');
+  var label = document.getElementById('translate-label');
+  progress.classList.add('visible');
+  fill.style.width = '10%';
+  label.textContent = 'Reading document...';
+
+  parseIDML(state.idmlData).then(function(stories) {
+    fill.style.width = '40%';
+    label.textContent = 'Applying replacements...';
+
+    return replaceInIDML(state.idmlData, state.lookup, state.pairs, state.mode);
+  }).then(function(result) {
+    fill.style.width = '100%';
+    label.textContent = 'Done!';
+
+    state.outputIdml = result.idmlBytes;
+    state.outputLog = result.log;
+
+    var log = result.log;
+    var coverage = log.totalReplacements > 0
+      ? Math.round(log.totalReplacements / Math.max(log.totalReplacements + log.totalSkipped, 1) * 100)
+      : 0;
+
+    document.getElementById('tr-replaced').textContent = log.totalReplacements.toLocaleString();
+    document.getElementById('tr-skipped').textContent = log.totalSkipped.toLocaleString();
+    document.getElementById('tr-stories').textContent = log.storiesModified;
+    document.getElementById('tr-coverage').textContent = coverage + '%';
+
+    var logEl = document.getElementById('translate-log');
+    var entries = log.replaced.slice(0, 30);
+    logEl.innerHTML =
+      '<span class="log-ok">✓ ' + log.totalReplacements + ' replacements made</span>\n' +
+      '<span class="log-warn">⚠ ' + log.totalSkipped + ' strings skipped (no match)</span>\n\n' +
+      entries.map(function(e) {
+        return '<span class="log-dim">→</span> ' + escapeHtml(e.en.substring(0,50)) + '\n  <span class="log-ok">✓</span> ' + escapeHtml(e.es.substring(0,50));
+      }).join('\n\n') +
+      (log.replaced.length > 30 ? '\n\n<span class="log-dim">...and ' + (log.replaced.length - 30) + ' more. Download the full log to see all.</span>' : '');
+
+    document.getElementById('translate-results').style.display = 'block';
+  }).catch(function(err) {
+    label.textContent = 'Error: ' + err.message;
+    console.error(err);
+  });
+}
+
+function replaceInIDML(arrayBuffer, lookup, pairs, mode) {
+  return new Promise(function(resolve, reject) {
+    if (typeof JSZip === 'undefined') {
+      var s = document.createElement('script');
+      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
+      s.onload = function() { doReplaceInIDML(arrayBuffer, lookup, pairs, mode, resolve, reject); };
+      s.onerror = function() { reject(new Error('JSZip load failed')); };
+      document.head.appendChild(s);
+    } else {
+      doReplaceInIDML(arrayBuffer, lookup, pairs, mode, resolve, reject);
+    }
+  });
+}
+
+function doReplaceInIDML(arrayBuffer, lookup, pairs, mode, resolve, reject) {
+  var log = { totalReplacements: 0, totalSkipped: 0, storiesModified: 0, replaced: [], skipped: [] };
+  var pairIdx = 0;
+
+  JSZip.loadAsync(arrayBuffer).then(function(zip) {
+    var newZip = new JSZip();
+    var promises = [];
+
+    zip.forEach(function(path, file) {
+      if (path.startsWith('Stories/') && path.endsWith('.xml')) {
+        var p = file.async('string').then(function(xml) {
+          var result = replaceInStoryXML(xml, lookup, pairs, mode, pairIdx);
+          pairIdx = result.pairIdx;
+          log.totalReplacements += result.replaced.length;
+          log.totalSkipped += result.skipped.length;
+          if (result.replaced.length > 0) log.storiesModified++;
+          log.replaced = log.replaced.concat(result.replaced);
+          log.skipped = log.skipped.concat(result.skipped.slice(0, 20));
+          newZip.file(path, result.xml);
+        });
+        promises.push(p);
+      } else {
+        var p2 = file.async('arraybuffer').then(function(buf) { newZip.file(path, buf); });
+        promises.push(p2);
+      }
+    });
+
+    return Promise.all(promises).then(function() {
+      return newZip.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
+    });
+  }).then(function(idmlBytes) {
+    resolve({ idmlBytes: idmlBytes, log: log });
+  }).catch(reject);
+}
+
+function replaceInStoryXML(xmlString, lookup, pairs, mode, pairIdx) {
+  var replaced = [], skipped = [];
+
+  // Replace Content node text via regex (avoids full parse/serialize round-trip breaking namespaces)
+  var result = xmlString.replace(/<Content>([^<]+)<\/Content>/g, function(match, text) {
+    var original = text.trim();
+    if (!original || original.length < 2) return match;
+
+    var spanish = null;
+
+    if (mode === 'exact' || mode === 'contains') {
+      // Exact
+      if (lookup[original]) {
+        spanish = lookup[original];
+      } else {
+        // Case-insensitive
+        var lower = original.toLowerCase();
+        for (var k in lookup) {
+          if (k.toLowerCase() === lower) { spanish = lookup[k]; break; }
+        }
+      }
+
+      // Contains
+      if (!spanish && mode === 'contains') {
+        var keys = Object.keys(lookup).sort(function(a,b) { return b.length - a.length; });
+        for (var i = 0; i < keys.length; i++) {
+          var idx = original.toLowerCase().indexOf(keys[i].toLowerCase());
+          if (idx !== -1) {
+            spanish = original.substring(0, idx) + lookup[keys[i]] + original.substring(idx + keys[i].length);
+            break;
+          }
+        }
+      }
+    } else if (mode === 'sequential' && pairIdx < pairs.length) {
+      var norm = function(s) { return s.replace(/\s+/g,' ').trim().toLowerCase(); };
+      if (norm(original) === norm(pairs[pairIdx].english)) {
+        spanish = pairs[pairIdx].spanish;
+        pairIdx++;
+      }
+    }
+
+    if (spanish) {
+      replaced.push({ en: original, es: spanish });
+      return '<Content>' + escapeXml(spanish) + '</Content>';
+    } else {
+      if (original.length > 2) skipped.push(original);
+      return match;
+    }
+  });
+
+  return { xml: result, replaced: replaced, skipped: skipped, pairIdx: pairIdx };
+}
+
+// ── Download helpers ──────────────────────────────────────────────────────────
+function downloadOutput() {
+  if (!state.outputIdml) return;
+  var blob = new Blob([state.outputIdml], { type: 'application/octet-stream' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = (state.idmlFile ? state.idmlFile.name.replace('.idml','') : 'document') + '_ES.idml';
+  a.click();
+}
+
+function downloadLog() {
+  if (!state.outputLog) return;
+  var blob = new Blob([JSON.stringify(state.outputLog, null, 2)], { type: 'application/json' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'replacement_log.json';
+  a.click();
+}
+
+// ── Utilities ─────────────────────────────────────────────────────────────────
+function escapeHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+function escapeXml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
+}
+</script>
+</body>
+</html>
